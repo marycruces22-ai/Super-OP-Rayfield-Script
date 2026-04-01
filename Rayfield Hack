@@ -1,0 +1,243 @@
+-- LOAD UI
+local Rayfield = loadstring(game:HttpGet('https://raw.githubusercontent.com/UI-Interface/CustomFIeld/main/RayField.lua'))()
+
+local MainWindow = Rayfield:CreateWindow({
+   Name = "scripts | @ilovespagettih",
+   LoadingTitle = "Spagettih",
+   LoadingSubtitle = "by ilovespagettih",
+   ConfigurationSaving = {
+      Enabled = true,
+      FileName = "Hacking hub"
+   }
+})
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local character, humanoid, rootPart
+
+-- CHARACTER SETUP
+local function setupCharacter(char)
+	character = char
+	humanoid = char:WaitForChild("Humanoid")
+	rootPart = char:WaitForChild("HumanoidRootPart")
+end
+
+repeat task.wait() until player.Character
+setupCharacter(player.Character)
+player.CharacterAdded:Connect(setupCharacter)
+
+-- FEATURES
+local features = {
+	noclip=false, fly=false, infJump=false,
+	speed=1, esp=false, aimbot=false, xray=false
+}
+
+-- CONNECTIONS
+local noclipConn, flyConn, jumpConn, aimbotConn
+
+-- ================= FLY (ANTI-CHEAT + MOBILE) =================
+local flySpeed = 2
+local flying = false
+
+local function toggleFly()
+	flying = not flying
+
+	if flying then
+		humanoid.PlatformStand = true
+
+		flyConn = RunService.RenderStepped:Connect(function()
+			if not rootPart then return end
+
+			local cam = Workspace.CurrentCamera
+			local moveDir = Vector3.zero
+
+			-- MOBILE INPUT
+			if _G.FlyForward then moveDir += cam.CFrame.LookVector end
+			if _G.FlyBackward then moveDir -= cam.CFrame.LookVector end
+			if _G.FlyLeft then moveDir -= cam.CFrame.RightVector end
+			if _G.FlyRight then moveDir += cam.CFrame.RightVector end
+			if _G.FlyUp then moveDir += Vector3.new(0,1,0) end
+			if _G.FlyDown then moveDir -= Vector3.new(0,1,0) end
+
+			-- PC INPUT
+			if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir += cam.CFrame.LookVector end
+			if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir -= cam.CFrame.LookVector end
+			if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir -= cam.CFrame.RightVector end
+			if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir += cam.CFrame.RightVector end
+			if UIS:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0,1,0) end
+			if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir -= Vector3.new(0,1,0) end
+
+			if moveDir.Magnitude > 0 then
+				rootPart.CFrame = rootPart.CFrame + (moveDir.Unit * flySpeed)
+			end
+		end)
+
+	else
+		if flyConn then flyConn:Disconnect() end
+		humanoid.PlatformStand = false
+	end
+end
+
+-- ================= NOCLIP =================
+local function toggleNoclip()
+	features.noclip = not features.noclip
+
+	if features.noclip then
+		noclipConn = RunService.Stepped:Connect(function()
+			for _,v in pairs(character:GetDescendants()) do
+				if v:IsA("BasePart") then
+					v.CanCollide = false
+				end
+			end
+		end)
+	else
+		if noclipConn then noclipConn:Disconnect() end
+	end
+end
+
+-- ================= INFINITE JUMP =================
+local function toggleInfJump()
+	features.infJump = not features.infJump
+
+	if features.infJump then
+		jumpConn = UIS.JumpRequest:Connect(function()
+			if humanoid then
+				humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end)
+	else
+		if jumpConn then jumpConn:Disconnect() end
+	end
+end
+
+-- ================= SPEED =================
+local function setSpeed(v)
+	if humanoid then
+		humanoid.WalkSpeed = 16 * v
+	end
+end
+
+-- ================= ESP =================
+local function toggleESP()
+	features.esp = not features.esp
+
+	for _,p in pairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then
+			if features.esp then
+				if not p.Character:FindFirstChild("ESP") then
+					local hl = Instance.new("Highlight")
+					hl.Name = "ESP"
+					hl.Parent = p.Character
+				end
+			else
+				local h = p.Character:FindFirstChild("ESP")
+				if h then h:Destroy() end
+			end
+		end
+	end
+end
+
+-- ================= AIMBOT =================
+local function getClosest()
+	local closest, dist = nil, math.huge
+	for _,p in pairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then
+			local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local d = (hrp.Position - rootPart.Position).Magnitude
+				if d < dist then
+					dist = d
+					closest = p
+				end
+			end
+		end
+	end
+	return closest
+end
+
+local function toggleAimbot()
+	features.aimbot = not features.aimbot
+
+	if features.aimbot then
+		aimbotConn = RunService.RenderStepped:Connect(function()
+			local target = getClosest()
+			if target and target.Character then
+				local head = target.Character:FindFirstChild("Head")
+				if head then
+					Workspace.CurrentCamera.CFrame =
+						CFrame.new(Workspace.CurrentCamera.CFrame.Position, head.Position)
+				end
+			end
+		end)
+	else
+		if aimbotConn then aimbotConn:Disconnect() end
+	end
+end
+
+-- ================= XRAY =================
+local function toggleXray()
+	features.xray = not features.xray
+
+	for _,v in pairs(Workspace:GetDescendants()) do
+		if v:IsA("BasePart") and not v:IsDescendantOf(character) then
+			v.LocalTransparencyModifier = features.xray and 0.5 or 0
+		end
+	end
+end
+
+-- ================= UI =================
+local moveTab = MainWindow:CreateTab("Movement")
+local combatTab = MainWindow:CreateTab("Combat")
+
+moveTab:CreateToggle({Name="Fly", Callback=toggleFly})
+moveTab:CreateToggle({Name="Noclip", Callback=toggleNoclip})
+moveTab:CreateToggle({Name="Infinite Jump", Callback=toggleInfJump})
+
+moveTab:CreateSlider({
+	Name="Speed",
+	Range={1,5},
+	Increment=0.5,
+	Callback=setSpeed
+})
+
+moveTab:CreateSlider({
+	Name="Fly Speed",
+	Range={1,10},
+	Increment=1,
+	CurrentValue=2,
+	Callback=function(v) flySpeed = v end
+})
+
+combatTab:CreateToggle({Name="ESP", Callback=toggleESP})
+combatTab:CreateToggle({Name="Aimbot", Callback=toggleAimbot})
+combatTab:CreateToggle({Name="X-Ray", Callback=toggleXray})
+
+-- ================= MOBILE FLY UI =================
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+ScreenGui.Name = "FlyMobileUI"
+
+local function createButton(name, pos)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0,60,0,60)
+	btn.Position = pos
+	btn.Text = name
+	btn.BackgroundTransparency = 0.3
+	btn.Parent = ScreenGui
+
+	btn.TouchStarted:Connect(function() _G[name] = true end)
+	btn.TouchEnded:Connect(function() _G[name] = false end)
+end
+
+createButton("FlyForward", UDim2.new(0.85,0,0.6,0))
+createButton("FlyBackward", UDim2.new(0.75,0,0.7,0))
+createButton("FlyLeft", UDim2.new(0.75,0,0.6,0))
+createButton("FlyRight", UDim2.new(0.95,0,0.6,0))
+createButton("FlyUp", UDim2.new(0.85,0,0.5,0))
+createButton("FlyDown", UDim2.new(0.85,0,0.8,0))
+
+Rayfield:LoadConfiguration()
